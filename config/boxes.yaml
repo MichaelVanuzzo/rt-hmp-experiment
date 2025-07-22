@@ -1,0 +1,118 @@
+/**:
+  ros__parameters:
+    boxes_frame_id: world
+
+    boxes: [obs_01, obs_02, obj_00, obj_01, obj_02, obj_03, trg_00, trg_01, trg_02, trg_03, trg_10]
+    obs_01:
+      id: -10 # panda table
+      bottom_left_corner:
+        x: -0.110
+        y: -0.095
+        z: -0.840
+      top_right_corner:
+        x: 0.640
+        y: 1.410
+        z: 0.000
+    obs_02:
+      id: -11 # user table
+      frame_id: table
+      bottom_left_corner:
+        x: -0.295
+        y: -0.095
+        z: -0.740
+      top_right_corner:
+        x: 0.210
+        y: 1.210
+        z: 0.000
+    obj_00:
+      id: 10 # hex key
+      frame_id: table
+      bottom_left_corner:
+        x: -0.260
+        y: 0.090
+        z: -0.020
+      top_right_corner:
+        x: -0.140
+        y: 0.180
+        z: 0.100
+    obj_01:
+      id: 11 # bar
+      bottom_left_corner:
+        x: -0.100
+        y: 1.060
+        z: -0.020
+      top_right_corner:
+        x: 0.100
+        y: 1.180
+        z: 0.100
+    obj_02:
+      id: 12 # gear
+      bottom_left_corner:
+        x: -0.100
+        y: 1.020
+        z: 0.360
+      top_right_corner:
+        x: 0.100
+        y: 1.140
+        z: 0.480
+    obj_03:
+      id: 13 # box
+      bottom_left_corner:
+        x: 0.300
+        y: 0.575
+        z: 0.150
+      top_right_corner:
+        x: 0.800
+        y: 0.825
+        z: 0.350
+    trg_00:
+      id: 100 # trigger hex key
+      frame_id: table
+      bottom_left_corner:
+        x: -0.360
+        y: 0.040
+        z: -0.020
+      top_right_corner:
+        x: -0.140
+        y: 0.230
+        z: 0.200
+    trg_01:
+      id: 101 # trigger bar
+      bottom_left_corner:
+        x: -0.200
+        y: 1.010
+        z: -0.020
+      top_right_corner:
+        x: 0.100
+        y: 1.230
+        z: 0.200
+    trg_02:
+      id: 102 # trigger gear
+      bottom_left_corner:
+        x: -0.200
+        y: 0.970
+        z: 0.310
+      top_right_corner:
+        x: 0.100
+        y: 1.190
+        z: 0.530
+    trg_03:
+      id: 103 # trigger box
+      bottom_left_corner:
+        x: 0.300
+        y: 0.575
+        z: 0.150
+      top_right_corner:
+        x: 0.800
+        y: 0.825
+        z: 0.350
+    trg_10:
+      id: 103 # reset
+      bottom_left_corner:
+        x: 0.300
+        y: 0.575
+        z: 0.150
+      top_right_corner:
+        x: 0.800
+        y: 0.825
+        z: 0.350
