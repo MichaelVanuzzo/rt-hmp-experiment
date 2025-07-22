@@ -46,7 +46,7 @@ void ral::Controller::getParams()
 {
   getParam("input_topic", params_.input_topic);
   getParam("output_topic", params_.output_topic);
-  getParam("marker_id", params_.marker_id);
+  getParam("marker_id", params_.marker_ids);
 
   getParam("buffer_max_dt", params_.buffer_max_dt);
   getParam("buffer_min_elements", params_.buffer_min_elements);
@@ -132,15 +132,15 @@ void ral::Controller::parseBoxesConfig()
     }
 
     boxes_.push_back(b);
-    reach_box_called_[b.id] = std::make_pair(false, rclcpp::Time(0, 0, RCL_ROS_TIME));
+    reach_boxes_called_[b.id] = std::make_pair(false, rclcpp::Time(0, 0, RCL_ROS_TIME));
   }
 }
 
 void ral::Controller::setupBuffer()
 {
-  for (const auto& m : params_.marker_id)
+  for (const auto& m : params_.marker_ids)
   {
-    buffer_[m] =
+    markers_buffer_[m] =
         std::make_shared<Buffer>(params_.buffer_max_dt, static_cast<unsigned int>(params_.buffer_min_elements));
   }
 }
@@ -222,7 +222,7 @@ void ral::Controller::publishBoxes(const std::vector<tf2::Vector3>& positions,
     }
     else
     {
-      box.addToMarkerArray(ma, contains, is_trigger, reach_box_called_.at(box.id).first);
+      box.addToMarkerArray(ma, contains, is_trigger, reach_boxes_called_.at(box.id).first);
     }
   }
 
@@ -275,7 +275,7 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
   {
     case 100:
       first_trigger_ = true;  // Special case for the first trigger
-      reach_box_called_[id] = std::make_pair(true, now());
+      reach_boxes_called_[id] = std::make_pair(true, now());
       return;
     case 101:
       if (!first_trigger_)
@@ -296,7 +296,7 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
       break;
   }
 
-  reach_box_called_[id] = std::make_pair(true, now());
+  reach_boxes_called_[id] = std::make_pair(true, now());
 
   commands_pub_->publish(cmd_msg);
 }
@@ -338,15 +338,15 @@ void ral::Controller::callServices(const tf2::Vector3& position, const double& s
       continue;  // Skip boxes with IDs less than 100, assuming they are not relevant for the service calls
     }
 
-    if (reach_box_called_[box.id].first &&
-        (now() - reach_box_called_[box.id].second).seconds() > params_.reset_trigger_time)
+    if (reach_boxes_called_[box.id].first &&
+        (now() - reach_boxes_called_[box.id].second).seconds() > params_.reset_trigger_time)
     {
-      reach_box_called_[box.id].first = false;  // Reset the flag if more than 30 seconds have passed
+      reach_boxes_called_[box.id].first = false;  // Reset the flag if more than 30 seconds have passed
     }
 
     auto contains{ box.contains(position) };
 
-    if (contains && !reach_box_called_[box.id].first)
+    if (contains && !reach_boxes_called_[box.id].first)
     {
       callReachBoxSrv(static_cast<uint8_t>(box.id));
     }
@@ -355,8 +355,6 @@ void ral::Controller::callServices(const tf2::Vector3& position, const double& s
 
 void ral::Controller::callback(const hiros_skeleton_msgs::msg::StampedSkeleton& msg)
 {
-  RCLCPP_DEBUG_STREAM(get_logger(), "Received skeleton with ID: " << msg.id);
-
   std::vector<tf2::Vector3> avg_markers{};
 
   if (!rclcpp::ok())
@@ -378,7 +376,7 @@ void ral::Controller::callback(const hiros_skeleton_msgs::msg::StampedSkeleton& 
     skeleton.time = now().seconds();  // TODO: overwrite time for bags
   }
 
-  for (auto& m : params_.marker_id)
+  for (auto& m : params_.marker_ids)
   {
     if (!skeleton.hasMarker(m))
     {
@@ -389,9 +387,9 @@ void ral::Controller::callback(const hiros_skeleton_msgs::msg::StampedSkeleton& 
     timer_->reset();
 
     const auto& marker{ skeleton.getMarker(m).center.pose.position };
-    buffer_[m]->push_back(std::make_pair(skeleton.time, marker));
-    auto avg_marker{ buffer_[m]->get_avg() };
-    auto std{ buffer_[m]->get_std() };
+    markers_buffer_[m]->push_back(std::make_pair(skeleton.time, marker));
+    auto avg_marker{ markers_buffer_[m]->get_avg() };
+    auto std{ markers_buffer_[m]->get_std() };
 
     callServices(avg_marker, std);
     if (std < params_.max_std)
@@ -400,5 +398,5 @@ void ral::Controller::callback(const hiros_skeleton_msgs::msg::StampedSkeleton& 
     }
   }
 
-  publishBoxes(avg_markers, params_.marker_id);
+  publishBoxes(avg_markers, params_.marker_ids);
 }

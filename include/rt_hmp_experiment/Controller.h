@@ -16,8 +16,6 @@
 // Internal dependencies
 #include "rt_hmp_experiment/Box.h"
 #include "rt_hmp_experiment/Buffer.h"
-#include "rt_hmp_experiment/srv/reach_box.hpp"
-#include "rt_hmp_experiment/srv/reach_hand.hpp"
 
 namespace ral
 {
@@ -33,7 +31,7 @@ private:
   {
     std::string input_topic{};
     std::string output_topic{};
-    std::vector<long int> marker_id{};
+    std::vector<long int> marker_ids{};
 
     double buffer_max_dt{};
     int buffer_min_elements{};
@@ -101,9 +99,9 @@ private:
   rclcpp::TimerBase::SharedPtr timer_{};
 
   Parameters params_{};
-  std::map<int, std::shared_ptr<Buffer>> buffer_{};
+  std::map<int, std::shared_ptr<Buffer>> markers_buffer_{};
   std::vector<Box> boxes_{};
-  std::map<int, std::pair<bool, rclcpp::Time>> reach_box_called_{};
+  std::map<int, std::pair<bool, rclcpp::Time>> reach_boxes_called_{};
 
   bool first_trigger_{ false };
 };

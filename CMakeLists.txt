@@ -27,19 +27,6 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-set(srv_files
-  "srv/ReachBox.srv"
-  "srv/ReachHand.srv"
-)
-
-rosidl_generate_interfaces(${PROJECT_NAME}
-  ${srv_files}
-  DEPENDENCIES builtin_interfaces std_msgs geometry_msgs
-)
-ament_export_dependencies(rosidl_default_runtime geometry_msgs)
-
-rosidl_get_typesupport_target(cpp_typesupport_target ${PROJECT_NAME} "rosidl_typesupport_cpp")
-
 add_executable(${PROJECT_NAME}_node
     src/main.cpp
     src/Box.cpp
@@ -60,7 +47,25 @@ target_include_directories(${PROJECT_NAME}_node
   PRIVATE include
 )
 
-target_link_libraries(${PROJECT_NAME}_node "${cpp_typesupport_target}")
+add_executable(hmp_${PROJECT_NAME}_node
+  src/main.cpp
+  src/Box.cpp
+  src/Buffer.cpp
+  src/Controller.cpp
+  src/utils.cpp
+)
+ament_target_dependencies(hmp_${PROJECT_NAME}_node rclcpp tf2 tf2_ros tf2_geometry_msgs geometry_msgs visualization_msgs hiros_skeleton_msgs)
+
+set_target_properties(hmp_${PROJECT_NAME}_node
+  PROPERTIES OUTPUT_NAME
+  hmp_${PROJECT_NAME}
+  PREFIX
+  ""
+)
+
+target_include_directories(hmp_${PROJECT_NAME}_node
+  PRIVATE include
+)
 
 install(
   DIRECTORY config launch
@@ -68,7 +73,7 @@ install(
 )
 
 install(
-  TARGETS ${PROJECT_NAME}_node
+  TARGETS ${PROJECT_NAME}_node hmp_${PROJECT_NAME}_node
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 
