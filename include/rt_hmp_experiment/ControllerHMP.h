@@ -15,7 +15,7 @@
 
 // Internal dependencies
 #include "rt_hmp_experiment/Box.h"
-#include "rt_hmp_experiment/Buffer.h"
+#include "rt_hmp_experiment/BufferHMP.h"
 
 namespace ral
 {
@@ -29,20 +29,20 @@ public:
 private:
   struct Parameters
   {
+    int hmp_processing_framerate{};
+    int predicted_frames{};
+    double prediction_horizon{};
+    double max_dt{};
     std::string input_topic{};
     std::string output_topic{};
     std::vector<long int> marker_ids{};
 
-    double buffer_max_dt{};
-    int buffer_min_elements{};
     double max_std{};
 
     std::string boxes_frame_id{};
     std::vector<std::string> boxes{};
 
     int reset_trigger_time{};  // Seconds
-
-    bool overwrite_time{};
   };
 
   template <typename T>
@@ -72,17 +72,15 @@ private:
   void toBoxesReferenceFrame(hiros::skeletons::types::Skeleton& s) const;
   bool toBoxesReferenceFrame(hiros::skeletons::types::KinematicState& ks, const std::string& frame) const;
 
-  void publishBoxes(const std::vector<tf2::Vector3>& positions = { tf2::Vector3(
-                        std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
-                        std::numeric_limits<double>::quiet_NaN()) },
-                    const std::vector<long int>& marker_ids = {}) const;
+  void publishBoxes(const std::vector<tf2::Vector3>& positions = {}, const std::vector<long int>& marker_ids = {},
+                    const std::vector<tf2::Vector3>& current_positions = {}) const;
 
   void addMarkers(visualization_msgs::msg::MarkerArray& msg, const std::vector<tf2::Vector3>& positions,
                   std::vector<long int> marker_ids) const;
 
   void callReachBoxSrv(const uint8_t& id);
   // void callReachHandSrv(const tf2::Vector3& position);
-  void callServices(const tf2::Vector3& position, const double& std);
+  void callServices(const tf2::Vector3& avg_pred_position, const double& std, const tf2::Vector3& current_pos);
 
   void callback(const hiros_skeleton_msgs::msg::SkeletonGroup& msg);
 
@@ -100,7 +98,8 @@ private:
   rclcpp::TimerBase::SharedPtr timer_{};
 
   Parameters params_{};
-  std::map<rclcpp::Time, std::map<int, std::shared_ptr<Buffer>>> markers_buffers_map_{};
+  std::map<int, std::shared_ptr<BufferHMP>> markers_buffer_{};
+
   std::vector<Box> boxes_{};
   std::map<int, std::pair<bool, rclcpp::Time>> reach_boxes_called_{};
 

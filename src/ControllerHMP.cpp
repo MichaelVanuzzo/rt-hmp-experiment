@@ -44,20 +44,20 @@ void ral::ControllerHMP::configure()
 
 void ral::ControllerHMP::getParams()
 {
+  getParam("hmp_processing_framerate", params_.hmp_processing_framerate);
+  getParam("predicted_frames", params_.predicted_frames);
+  getParam("prediction_horizon", params_.prediction_horizon);
+  getParam("max_dt", params_.max_dt);
   getParam("input_topic", params_.input_topic);
   getParam("output_topic", params_.output_topic);
   getParam("marker_id", params_.marker_ids);
 
-  getParam("buffer_max_dt", params_.buffer_max_dt);
-  getParam("buffer_min_elements", params_.buffer_min_elements);
   getParam("max_std", params_.max_std);
 
   getParam("boxes_frame_id", params_.boxes_frame_id);
   getParam("boxes", params_.boxes);
 
   getParam("reset_trigger_time", params_.reset_trigger_time);
-
-  getParam("overwrite_time", params_.overwrite_time, false);
 }
 
 void ral::ControllerHMP::parseBoxesConfig()
@@ -90,10 +90,10 @@ void ral::ControllerHMP::parseBoxesConfig()
         RCLCPP_WARN_STREAM(get_logger(), "Transform not available from " << b.frame_id << " to "
                                                                          << params_.boxes_frame_id << " for box " << box
                                                                          << ". Retrying...");
-        int retries = 5;  // Number of retries
+        int retries = 100;  // Number of retries
         while (retries-- > 0 && !tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
         {
-          std::this_thread::sleep_for(std::chrono::milliseconds(200));  // Wait for 200ms before retrying
+          std::this_thread::sleep_for(std::chrono::milliseconds(500));  // Wait for 500ms before retrying
         }
 
         if (!tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
@@ -140,8 +140,8 @@ void ral::ControllerHMP::setupBuffer()
 {
   for (const auto& m : params_.marker_ids)
   {
-    buffer_[m] =
-        std::make_shared<Buffer>(params_.buffer_max_dt, static_cast<unsigned int>(params_.buffer_min_elements));
+    markers_buffer_[m] = std::make_shared<BufferHMP>(params_.predicted_frames, params_.hmp_processing_framerate,
+                                                     params_.prediction_horizon, params_.max_dt, get_clock());
   }
 }
 
@@ -211,19 +211,26 @@ bool ral::ControllerHMP::toBoxesReferenceFrame(hiros::skeletons::types::Kinemati
 }
 
 void ral::ControllerHMP::publishBoxes(const std::vector<tf2::Vector3>& positions,
-                                      const std::vector<long int>& marker_ids) const
+                                      const std::vector<long int>& marker_ids,
+                                      const std::vector<tf2::Vector3>& current_positions) const
 {
   visualization_msgs::msg::MarkerArray ma{};
   for (const auto& box : boxes_)
   {
     bool contains{ false };
-    for (const auto& pos : positions)
+    for (size_t idx = 0; idx < positions.size(); ++idx)
     {
-      if (std::isnan(pos.x()) || std::isnan(pos.y()) || std::isnan(pos.z()))
+      const auto& pos = positions[idx];
+      const auto& current_pos = current_positions[idx];
+
+      if (std::isnan(pos.x()) || std::isnan(pos.y()) || std::isnan(pos.z()) || std::isnan(current_pos.x()) ||
+          std::isnan(current_pos.y()) || std::isnan(current_pos.z()))
       {
+        RCLCPP_WARN_STREAM(get_logger(), "Skipping due to NaN positions");
         continue;  // Skip NaN positions
       }
-      contains = box.contains(pos) || contains;
+
+      contains = (box.contains(pos) && box.contains(current_pos)) || contains;
     }
 
     bool is_trigger{ box.id >= 100 };  // Assuming IDs >= 100 are trigger boxes
@@ -237,9 +244,20 @@ void ral::ControllerHMP::publishBoxes(const std::vector<tf2::Vector3>& positions
     }
   }
 
-  if (!ma.markers.empty())
+  if (!positions.empty())
   {
     addMarkers(ma, positions, marker_ids);
+  }
+
+  std::vector<long int> current_ids{};
+  for (size_t idx = 0; idx < current_positions.size(); ++idx)
+  {
+    current_ids.push_back(marker_ids[idx] - 1024);
+  }
+
+  if (!current_positions.empty())
+  {
+    addMarkers(ma, current_positions, current_ids);
   }
 
   pub_->publish(ma);
@@ -275,6 +293,15 @@ void ral::ControllerHMP::addMarkers(visualization_msgs::msg::MarkerArray& msg,
     marker.pose.position.x = position[i].x();
     marker.pose.position.y = position[i].y();
     marker.pose.position.z = position[i].z();
+
+    if (id[i] < 0)
+    {
+      marker.color.r = 0.5;
+      marker.scale.x /= 2.0;  // Reduce size for negative IDs
+      marker.scale.y /= 2.0;
+      marker.scale.z /= 2.0;
+    }
+
     msg.markers.push_back(marker);
   }
 }
@@ -332,14 +359,15 @@ void ral::ControllerHMP::callReachBoxSrv(const uint8_t& id)
 //   auto result{ reach_hand_client_->async_send_request(request) };
 // }
 
-void ral::ControllerHMP::callServices(const tf2::Vector3& position, const double& std)
+void ral::ControllerHMP::callServices(const tf2::Vector3& avg_pred_position, const double& std,
+                                      const tf2::Vector3& current_pos)
 {
-  if (!(std < params_.max_std))
+  if (std::isnan(std) || !(std < params_.max_std))
   {
     RCLCPP_WARN_STREAM(get_logger(), "Standard deviation higher than threshold (" << params_.max_std
                                                                                   << "), current std: " << std
                                                                                   << ", skipping service calls.");
-    return;  // Skip service calls if the standard deviation is too high
+    return;  // Skip service calls if the standard deviation is too high or NaN
   }
 
   for (const auto& box : boxes_)
@@ -355,7 +383,7 @@ void ral::ControllerHMP::callServices(const tf2::Vector3& position, const double
       reach_boxes_called_[box.id].first = false;  // Reset the flag if more than 30 seconds have passed
     }
 
-    auto contains{ box.contains(position) };
+    auto contains{ box.contains(current_pos) && box.contains(avg_pred_position) };
 
     if (contains && !reach_boxes_called_[box.id].first)
     {
@@ -367,6 +395,7 @@ void ral::ControllerHMP::callServices(const tf2::Vector3& position, const double
 void ral::ControllerHMP::callback(const hiros_skeleton_msgs::msg::SkeletonGroup& msg)
 {
   std::vector<tf2::Vector3> avg_markers{};
+  std::vector<tf2::Vector3> current_markers{};
 
   if (!rclcpp::ok())
   {
@@ -382,39 +411,61 @@ void ral::ControllerHMP::callback(const hiros_skeleton_msgs::msg::SkeletonGroup&
 
   auto skeleton_group = hiros::skeletons::utils::toStruct(msg);
   toBoxesReferenceFrame(skeleton_group);
-  if (params_.overwrite_time)
+
+  bool start_with_current_position{ skeleton_group.skeletons.size() == (params_.predicted_frames + 1) };
+  if (!start_with_current_position && skeleton_group.skeletons.size() != params_.predicted_frames)
   {
-    skeleton_group.time = now().seconds();  // Overwrite time with current time
-    for (auto& skeleton : skeleton_group.skeletons)
-    {
-      if (params_.overwrite_time)
-      {
-        skeleton.time = now().seconds();  // Overwrite time for each skeleton
-      }
-    }
+    RCLCPP_WARN_STREAM(get_logger(), "Received SkeletonGroup with "
+                                         << skeleton_group.skeletons.size()
+                                         << " skeletons, expected: " << (params_.predicted_frames + 1) << " or "
+                                         << params_.predicted_frames << ", skipping processing.");
+    return publishBoxes();
   }
 
   for (auto& m : params_.marker_ids)
   {
-    if (!skeleton.hasMarker(m))
+    tf2::Vector3 current_pos{};
+    std::vector<tf2::Vector3> seq_positions{};
+    for (auto skeleton_it = skeleton_group.skeletons.begin(); skeleton_it != skeleton_group.skeletons.end();
+         ++skeleton_it)
     {
-      RCLCPP_WARN_STREAM(get_logger(), "Marker with ID " << m << " not found in skeleton, skipping.");
-      return publishBoxes();
+      auto& skeleton = *skeleton_it;
+
+      // Check if marker exists in all skeletons
+      if (!skeleton.hasMarker(m))
+      {
+        RCLCPP_WARN_STREAM(get_logger(), "Marker with ID " << m << " not found in skeleton, skipping.");
+        return publishBoxes();
+      }
+
+      if (start_with_current_position && (skeleton_it == skeleton_group.skeletons.begin()))
+      {
+        RCLCPP_INFO_STREAM(get_logger(), "Using current ID::::: " << skeleton.id);
+        current_pos = skeleton.getMarker(m).center.pose.position;
+      }
+      else
+      {
+        seq_positions.push_back(skeleton.getMarker(m).center.pose.position);
+      }
     }
 
     timer_->reset();
 
-    const auto& marker{ skeleton.getMarker(m).center.pose.position };
-    buffer_[m]->push_back(std::make_pair(skeleton.time, marker));
-    auto avg_marker{ buffer_[m]->get_avg() };
-    auto std{ buffer_[m]->get_std() };
+    markers_buffer_[m]->insertData(skeleton_group.time, seq_positions);
+    const auto& avg_pred_position = markers_buffer_[m]->get_avg();
+    const auto& std_pred = markers_buffer_[m]->get_std();
 
-    callServices(avg_marker, std);
-    if (std < params_.max_std)
+    callServices(avg_pred_position, std_pred, current_pos);
+    if (!std::isnan(std_pred) && std_pred < params_.max_std && !std::isnan(avg_pred_position.x()) &&
+        !std::isnan(avg_pred_position.y()) && !std::isnan(avg_pred_position.z()))
     {
-      avg_markers.push_back(avg_marker);
+      avg_markers.push_back(avg_pred_position);
+    }
+    if (!std::isnan(current_pos.x()) && !std::isnan(current_pos.y()) && !std::isnan(current_pos.z()))
+    {
+      current_markers.push_back(current_pos);
     }
   }
 
-  publishBoxes(avg_markers, params_.marker_ids);
+  publishBoxes(avg_markers, params_.marker_ids, current_markers);
 }
