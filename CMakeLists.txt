@@ -27,12 +27,25 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-add_executable(${PROJECT_NAME}_node
+add_executable(rt_experiment
     src/main.cpp
     src/Box.cpp
     src/Buffer.cpp
     src/Controller.cpp
     src/utils.cpp
+)
+ament_target_dependencies(rt_experiment rclcpp tf2 tf2_ros tf2_geometry_msgs geometry_msgs visualization_msgs hiros_skeleton_msgs)
+
+target_include_directories(rt_experiment
+  PRIVATE include
+)
+
+add_executable(${PROJECT_NAME}_node
+  src/mainHMP.cpp
+  src/Box.cpp
+  src/BufferHMP.cpp
+  src/ControllerHMP.cpp
+  src/utils.cpp
 )
 ament_target_dependencies(${PROJECT_NAME}_node rclcpp tf2 tf2_ros tf2_geometry_msgs geometry_msgs visualization_msgs hiros_skeleton_msgs)
 
@@ -47,33 +60,13 @@ target_include_directories(${PROJECT_NAME}_node
   PRIVATE include
 )
 
-add_executable(hmp_${PROJECT_NAME}_node
-  src/main.cpp
-  src/Box.cpp
-  src/Buffer.cpp
-  src/Controller.cpp
-  src/utils.cpp
-)
-ament_target_dependencies(hmp_${PROJECT_NAME}_node rclcpp tf2 tf2_ros tf2_geometry_msgs geometry_msgs visualization_msgs hiros_skeleton_msgs)
-
-set_target_properties(hmp_${PROJECT_NAME}_node
-  PROPERTIES OUTPUT_NAME
-  hmp_${PROJECT_NAME}
-  PREFIX
-  ""
-)
-
-target_include_directories(hmp_${PROJECT_NAME}_node
-  PRIVATE include
-)
-
 install(
   DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME}
 )
 
 install(
-  TARGETS ${PROJECT_NAME}_node hmp_${PROJECT_NAME}_node
+  TARGETS rt_experiment ${PROJECT_NAME}_node
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 
