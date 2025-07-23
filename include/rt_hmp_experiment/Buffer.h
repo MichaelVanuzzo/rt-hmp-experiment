@@ -15,7 +15,7 @@ namespace ral
 class Buffer
 {
 public:
-  Buffer(const double& max_dt, const int& min_elements = 0);
+  Buffer(const double& max_dt, const int& min_elements, rclcpp::Clock::SharedPtr clock);
 
   size_t size() const;
   bool empty() const;
@@ -28,9 +28,10 @@ public:
 private:
   const double max_dt_{};
   const unsigned int min_elements_{};
+  rclcpp::Clock::SharedPtr clk_;
 
-  rclcpp::Clock clk{};
-  // deque<pair<time, position>>
+  double last_time_{ 0.0 };
+
   std::deque<std::pair<double, tf2::Vector3>> buffer_{};
 
   void eraseOldData();

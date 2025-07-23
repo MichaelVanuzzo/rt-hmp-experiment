@@ -28,7 +28,7 @@ void ral::Box::addToMarkerArray(visualization_msgs::msg::MarkerArray& msg, const
   m.ns = is_trigger ? "trigger_boxes" : "boxes";  // Different namespace for trigger boxes
   m.action = visualization_msgs::msg::Marker::ADD;
   m.pose.orientation.w = 1.;
-  m.lifetime = rclcpp::Duration::from_seconds(100);
+  m.lifetime = rclcpp::Duration::from_seconds(1);
   m.type = visualization_msgs::msg::Marker::LINE_LIST;
   m.scale.x = 0.01;
   m.points.resize(2);

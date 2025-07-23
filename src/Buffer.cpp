@@ -5,8 +5,8 @@
 #include "rt_hmp_experiment/Buffer.h"
 #include "rt_hmp_experiment/utils.h"
 
-ral::Buffer::Buffer(const double& max_dt, const int& min_elements)
-  : max_dt_(max_dt), min_elements_(static_cast<unsigned int>(std::max(0, min_elements)))
+ral::Buffer::Buffer(const double& max_dt, const int& min_elements, rclcpp::Clock::SharedPtr clock)
+  : max_dt_(max_dt), min_elements_(static_cast<unsigned int>(std::max(0, min_elements))), clk_(clock)
 {
 }
 
@@ -38,7 +38,13 @@ double ral::Buffer::get_std() const
 
 void ral::Buffer::eraseOldData()
 {
-  eraseUntilTime(clk.now().seconds() - max_dt_);
+  double current_time = clk_->now().seconds();
+  if (current_time < last_time_)
+  {
+    eraseUntilTime(last_time_ + 1024.0);
+  }
+  last_time_ = current_time;
+  eraseUntilTime(clk_->now().seconds() - max_dt_);
 }
 
 void ral::Buffer::eraseUntilTime(const double& time)

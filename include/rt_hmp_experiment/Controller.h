@@ -41,8 +41,6 @@ private:
     std::vector<std::string> boxes{};
 
     int reset_trigger_time{};  // Seconds
-
-    bool overwrite_time{};
   };
 
   template <typename T>

@@ -56,8 +56,6 @@ void ral::Controller::getParams()
   getParam("boxes", params_.boxes);
 
   getParam("reset_trigger_time", params_.reset_trigger_time);
-
-  getParam("overwrite_time", params_.overwrite_time, false);
 }
 
 void ral::Controller::parseBoxesConfig()
@@ -90,17 +88,9 @@ void ral::Controller::parseBoxesConfig()
         RCLCPP_WARN_STREAM(get_logger(), "Transform not available from " << b.frame_id << " to "
                                                                          << params_.boxes_frame_id << " for box " << box
                                                                          << ". Retrying...");
-        int retries = 5;  // Number of retries
-        while (retries-- > 0 && !tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
+        while (!tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
         {
-          std::this_thread::sleep_for(std::chrono::milliseconds(200));  // Wait for 200ms before retrying
-        }
-
-        if (!tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
-        {
-          RCLCPP_ERROR_STREAM(get_logger(), "Cannot transform from " << b.frame_id << " to " << params_.boxes_frame_id
-                                                                     << " for box " << box << " after retries.");
-          throw std::runtime_error("Failed to transform box frame");
+          std::this_thread::sleep_for(std::chrono::milliseconds(500));  // Wait for 500ms before retrying
         }
       }
 
@@ -140,8 +130,8 @@ void ral::Controller::setupBuffer()
 {
   for (const auto& m : params_.marker_ids)
   {
-    markers_buffer_[m] =
-        std::make_shared<Buffer>(params_.buffer_max_dt, static_cast<unsigned int>(params_.buffer_min_elements));
+    markers_buffer_[m] = std::make_shared<Buffer>(params_.buffer_max_dt,
+                                                  static_cast<unsigned int>(params_.buffer_min_elements), get_clock());
   }
 }
 
@@ -371,10 +361,6 @@ void ral::Controller::callback(const hiros_skeleton_msgs::msg::StampedSkeleton& 
 
   hiros::skeletons::types::Skeleton skeleton = hiros::skeletons::utils::toStruct(msg);
   toBoxesReferenceFrame(skeleton);
-  if (params_.overwrite_time)
-  {
-    skeleton.time = now().seconds();  // TODO: overwrite time for bags
-  }
 
   for (auto& m : params_.marker_ids)
   {
