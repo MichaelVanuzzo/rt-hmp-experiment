@@ -15,7 +15,6 @@ def generate_launch_description():
         name="rt_experiment",
         output="screen",
         parameters=[
-            {"use_sim_time": True},
             {"input_topic": "/pose_estimation/xsens2smpl/skeleton"},
             {"output_topic": "/experiment"},
             {"marker_id": [22, 23]},
