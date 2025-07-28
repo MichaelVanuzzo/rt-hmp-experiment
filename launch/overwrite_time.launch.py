@@ -17,11 +17,12 @@ def generate_launch_description():
         parameters=[
             {"use_sim_time": True},
             {"input_topic": "/pose_estimation/xsens2smpl/skeleton"},
+            # {"input_topic": "/pose_prediction/skeleton_0"},
             {"output_topic": "/experiment"},
             {"marker_id": [22, 23]},
             {"buffer_max_dt": 1.0},
             {"buffer_min_elements": 0},
-            {"max_std": 1.0},
+            {"max_std": 0.01},
             {"reset_trigger_time": 10},
             boxes_cfg,
         ],
