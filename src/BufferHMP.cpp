@@ -62,9 +62,6 @@ void ral::BufferHMP::insertData(const double& current_timestamp, std::vector<tf2
       throw std::invalid_argument("seq_positions contains NaN values.");
     }
 
-    std::cout << clk_->now().seconds() << " Inserting data for timestamp: " << current_timestamp
-              << " plus: " << (idx + 1) * frame_time_ << std::endl;
-
     buffer_map_[current_timestamp + (idx + 1) * frame_time_] = std::make_pair(seq_positions[idx], 1.0 / (idx + 1));
   }
 
@@ -95,8 +92,7 @@ tf2::Vector3 ral::BufferHMP::weighted_avg() const
 {
   if (buffer_map_.empty())
   {
-    return tf2::Vector3(std::numeric_limits<double>::quiet_NaN(), 
-                        std::numeric_limits<double>::quiet_NaN(), 
+    return tf2::Vector3(std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
                         std::numeric_limits<double>::quiet_NaN());
   }
 
@@ -114,8 +110,7 @@ tf2::Vector3 ral::BufferHMP::weighted_avg() const
 
   if (total_weight == 0.0)
   {
-    return tf2::Vector3(std::numeric_limits<double>::quiet_NaN(), 
-                        std::numeric_limits<double>::quiet_NaN(), 
+    return tf2::Vector3(std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
                         std::numeric_limits<double>::quiet_NaN());
   }
 
@@ -130,7 +125,7 @@ double ral::BufferHMP::std_dist() const
   }
 
   auto avg = weighted_avg();
-  
+
   // Check if average is NaN
   if (std::isnan(avg.x()) || std::isnan(avg.y()) || std::isnan(avg.z()))
   {

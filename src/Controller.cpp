@@ -265,8 +265,8 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
   {
     case 100:
       first_trigger_ = true;  // Special case for the first trigger
-      reach_boxes_called_[id] = std::make_pair(true, now());
-      return;
+      cmd_msg.data = "first";
+      break;
     case 101:
       if (!first_trigger_)
       {
@@ -287,6 +287,14 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
   }
 
   reach_boxes_called_[id] = std::make_pair(true, now());
+
+  // auto current_time = get_clock()->now();
+  // double seconds = current_time.seconds();
+  // double milliseconds = (current_time.nanoseconds() % 1000000000) / 1000000.0;
+  // RCLCPP_INFO_STREAM(get_logger(), "Calling reach box service with command: "
+  //                                      << cmd_msg.data << " with max_std " << params_.max_std
+  //                                      << " At time: " << static_cast<int>(seconds) << "s " << std::fixed
+  //                                      << std::setprecision(2) << milliseconds << "ms");
 
   commands_pub_->publish(cmd_msg);
 }

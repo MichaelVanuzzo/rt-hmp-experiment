@@ -313,8 +313,8 @@ void ral::ControllerHMP::callReachBoxSrv(const uint8_t& id)
   {
     case 100:
       first_trigger_ = true;  // Special case for the first trigger
-      reach_boxes_called_[id] = std::make_pair(true, now());
-      return;
+      cmd_msg.data = "first";
+      break;
     case 101:
       if (!first_trigger_)
       {
@@ -335,6 +335,15 @@ void ral::ControllerHMP::callReachBoxSrv(const uint8_t& id)
   }
 
   reach_boxes_called_[id] = std::make_pair(true, now());
+
+  // auto current_time = get_clock()->now();
+  // double seconds = current_time.seconds();
+  // double milliseconds = (current_time.nanoseconds() % 1000000000) / 1000000.0;
+  // RCLCPP_INFO_STREAM(get_logger(), "Calling reach box service with command: "
+  //                                      << cmd_msg.data << " with prediction_horizon " << params_.prediction_horizon
+  //                                      << " and max_dt " << params_.max_dt << " At time: " <<
+  //                                      static_cast<int>(seconds)
+  //                                      << "s " << std::fixed << std::setprecision(2) << milliseconds << "ms");
 
   commands_pub_->publish(cmd_msg);
 }
@@ -440,7 +449,6 @@ void ral::ControllerHMP::callback(const hiros_skeleton_msgs::msg::SkeletonGroup&
 
       if (start_with_current_position && (skeleton_it == skeleton_group.skeletons.begin()))
       {
-        RCLCPP_INFO_STREAM(get_logger(), "Using current ID::::: " << skeleton.id);
         current_pos = skeleton.getMarker(m).center.pose.position;
       }
       else
