@@ -3,6 +3,7 @@
 
 // Standard dependencies
 #include <map>
+#include <vector>
 
 // ROS dependencies
 #include <tf2/LinearMath/Vector3.h>
@@ -16,7 +17,7 @@ class BufferHMP
 {
 public:
   BufferHMP(const int& num_frames, const int& framerate, const double& prediction_horizon_, const double& max_dt,
-            rclcpp::Clock::SharedPtr clock);
+            rclcpp::Clock::SharedPtr clock, bool enable_aggregation = true);
 
   size_t size() const;
   bool empty() const;
@@ -32,6 +33,7 @@ private:
   double prediction_horizon_{};
   double max_dt_{};
   rclcpp::Clock::SharedPtr clk_;
+  bool enable_aggregation_{ true };
 
   double frame_time_{ 0.0 };
   double last_time_{ 0.0 };

@@ -1,20 +1,20 @@
 // Standard dependencies
-#include <numeric>
+#include <cmath>
 #include <limits>
-
-#include <iostream>
+#include <stdexcept>
 
 // Internal dependencies
 #include "rt_hmp_experiment/BufferHMP.h"
 #include "rt_hmp_experiment/utils.h"
 
 ral::BufferHMP::BufferHMP(const int& num_frames, const int& framerate, const double& prediction_horizon_,
-                          const double& max_dt, rclcpp::Clock::SharedPtr clock)
+                          const double& max_dt, rclcpp::Clock::SharedPtr clock, bool enable_aggregation)
   : num_frames_(num_frames)
   , framerate_(framerate)
   , prediction_horizon_(prediction_horizon_)
   , max_dt_(max_dt)
   , clk_(clock)
+  , enable_aggregation_(enable_aggregation)
 {
   if (num_frames <= 0 || framerate <= 0)
   {
@@ -55,6 +55,24 @@ void ral::BufferHMP::insertData(const double& current_timestamp, std::vector<tf2
     throw std::invalid_argument("seq_positions size must match num_frames.");
   }
 
+  if (!enable_aggregation_)
+  {
+    // Ablation mode (RT-HMP w/o Agg): discard previous future predictions so only the
+    // latest predicted sequence is evaluated over the forward-shifted window.
+    buffer_map_.erase(buffer_map_.lower_bound(current_timestamp), buffer_map_.end());
+    for (auto it = buffer_map_.begin(); it != buffer_map_.end();)
+    {
+      if (it->second.second != 1.0)
+      {
+        it = buffer_map_.erase(it);
+      }
+      else
+      {
+        ++it;
+      }
+    }
+  }
+
   for (size_t idx = 0; idx < seq_positions.size(); ++idx)
   {
     if (std::isnan(seq_positions[idx].x()) || std::isnan(seq_positions[idx].y()) || std::isnan(seq_positions[idx].z()))
@@ -62,10 +80,12 @@ void ral::BufferHMP::insertData(const double& current_timestamp, std::vector<tf2
       throw std::invalid_argument("seq_positions contains NaN values.");
     }
 
-    buffer_map_[current_timestamp + (idx + 1) * frame_time_] = std::make_pair(seq_positions[idx], 1.0 / (idx + 1));
+    const double weight = enable_aggregation_ ? (1.0 / static_cast<double>(idx + 1))
+                                              : (1.0 - 0.000001 * static_cast<double>(idx));
+    buffer_map_[current_timestamp + (idx + 1) * frame_time_] = std::make_pair(seq_positions[idx], weight);
   }
 
-  eraseOldData();  // Clean up old data
+  eraseOldData();
 }
 
 void ral::BufferHMP::eraseOldData()
@@ -126,7 +146,6 @@ double ral::BufferHMP::std_dist() const
 
   auto avg = weighted_avg();
 
-  // Check if average is NaN
   if (std::isnan(avg.x()) || std::isnan(avg.y()) || std::isnan(avg.z()))
   {
     return std::numeric_limits<double>::quiet_NaN();

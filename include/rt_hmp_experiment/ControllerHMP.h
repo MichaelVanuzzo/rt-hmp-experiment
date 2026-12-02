@@ -33,8 +33,10 @@ private:
     int predicted_frames{};
     double prediction_horizon{};
     double max_dt{};
+    bool enable_aggregation{ true };
     std::string input_topic{};
     std::string output_topic{};
+    std::string trigger_topic{ "/trigger_task" };
     std::vector<long int> marker_ids{};
 
     double max_std{};
@@ -76,18 +78,14 @@ private:
                     const std::vector<tf2::Vector3>& current_positions = {}) const;
 
   void addMarkers(visualization_msgs::msg::MarkerArray& msg, const std::vector<tf2::Vector3>& positions,
-                  std::vector<long int> marker_ids) const;
+                  const std::vector<long int>& marker_ids) const;
 
   void callReachBoxSrv(const uint8_t& id);
-  // void callReachHandSrv(const tf2::Vector3& position);
   void callServices(const tf2::Vector3& avg_pred_position, const double& std, const tf2::Vector3& current_pos);
 
   void callback(const hiros_skeleton_msgs::msg::SkeletonGroup& msg);
 
   void update_boxes();
-
-  // rclcpp::Client<rt_hmp_experiment::srv::ReachBox>::SharedPtr reach_box_client_{};
-  // rclcpp::Client<rt_hmp_experiment::srv::ReachHand>::SharedPtr reach_hand_client_{};
 
   rclcpp::Subscription<hiros_skeleton_msgs::msg::SkeletonGroup>::SharedPtr sub_{};
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr pub_{};
@@ -105,7 +103,6 @@ private:
 
   bool first_trigger_{ false };
 };
-;
 
 }  // namespace ral
 

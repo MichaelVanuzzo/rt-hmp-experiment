@@ -20,7 +20,6 @@ def generate_launch_description():
             parameters=[
                 {"use_sim_time": True},
                 {"input_topic": "/pose_estimation/xsens2smpl/skeleton"},
-                # {"input_topic": "/pose_prediction/skeleton_0"},
                 {"output_topic": "/experiment"},
                 {"marker_id": [22, 23]},
                 {"buffer_max_dt": 1.0},

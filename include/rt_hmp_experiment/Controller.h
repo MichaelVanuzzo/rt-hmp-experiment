@@ -31,6 +31,7 @@ private:
   {
     std::string input_topic{};
     std::string output_topic{};
+    std::string trigger_topic{ "/trigger_task" };
     std::vector<long int> marker_ids{};
 
     double buffer_max_dt{};
@@ -69,24 +70,18 @@ private:
   void toBoxesReferenceFrame(hiros::skeletons::types::Skeleton& s) const;
   bool toBoxesReferenceFrame(hiros::skeletons::types::KinematicState& ks, const std::string& frame) const;
 
-  void publishBoxes(const std::vector<tf2::Vector3>& positions = { tf2::Vector3(
-                        std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
-                        std::numeric_limits<double>::quiet_NaN()) },
+  void publishBoxes(const std::vector<tf2::Vector3>& positions = {},
                     const std::vector<long int>& marker_ids = {}) const;
 
   void addMarkers(visualization_msgs::msg::MarkerArray& msg, const std::vector<tf2::Vector3>& positions,
-                  std::vector<long int> marker_ids) const;
+                  const std::vector<long int>& marker_ids) const;
 
   void callReachBoxSrv(const uint8_t& id);
-  // void callReachHandSrv(const tf2::Vector3& position);
   void callServices(const tf2::Vector3& position, const double& std);
 
   void callback(const hiros_skeleton_msgs::msg::StampedSkeleton& msg);
 
   void update_boxes();
-
-  // rclcpp::Client<rt_hmp_experiment::srv::ReachBox>::SharedPtr reach_box_client_{};
-  // rclcpp::Client<rt_hmp_experiment::srv::ReachHand>::SharedPtr reach_hand_client_{};
 
   rclcpp::Subscription<hiros_skeleton_msgs::msg::StampedSkeleton>::SharedPtr sub_{};
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr pub_{};
@@ -103,7 +98,6 @@ private:
 
   bool first_trigger_{ false };
 };
-;
 
 }  // namespace ral
 

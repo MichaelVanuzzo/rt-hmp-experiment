@@ -7,8 +7,8 @@ if(NOT CMAKE_CXX_STANDARD)
 endif()
 
 find_package(ament_cmake REQUIRED)
-find_package(rosidl_default_generators REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -18,23 +18,26 @@ find_package(hiros_skeleton_msgs REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # uncomment the line when a copyright and license is not present in all source files
-  #set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # uncomment the line when this package is not in a git repo
-  #set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
 
 add_executable(rt_experiment
-    src/main.cpp
-    src/Box.cpp
-    src/Buffer.cpp
-    src/Controller.cpp
-    src/utils.cpp
+  src/main.cpp
+  src/Box.cpp
+  src/Buffer.cpp
+  src/Controller.cpp
+  src/utils.cpp
 )
-ament_target_dependencies(rt_experiment rclcpp tf2 tf2_ros tf2_geometry_msgs geometry_msgs visualization_msgs hiros_skeleton_msgs)
+ament_target_dependencies(rt_experiment
+  rclcpp
+  std_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+  geometry_msgs
+  visualization_msgs
+  hiros_skeleton_msgs
+)
 
 target_include_directories(rt_experiment
   PRIVATE include
@@ -47,7 +50,16 @@ add_executable(${PROJECT_NAME}_node
   src/ControllerHMP.cpp
   src/utils.cpp
 )
-ament_target_dependencies(${PROJECT_NAME}_node rclcpp tf2 tf2_ros tf2_geometry_msgs geometry_msgs visualization_msgs hiros_skeleton_msgs)
+ament_target_dependencies(${PROJECT_NAME}_node
+  rclcpp
+  std_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+  geometry_msgs
+  visualization_msgs
+  hiros_skeleton_msgs
+)
 
 set_target_properties(${PROJECT_NAME}_node
   PROPERTIES OUTPUT_NAME

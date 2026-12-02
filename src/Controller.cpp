@@ -46,6 +46,7 @@ void ral::Controller::getParams()
 {
   getParam("input_topic", params_.input_topic);
   getParam("output_topic", params_.output_topic);
+  getParam("trigger_topic", params_.trigger_topic, std::string{ "/trigger_task" });
   getParam("marker_id", params_.marker_ids);
 
   getParam("buffer_max_dt", params_.buffer_max_dt);
@@ -77,7 +78,6 @@ void ral::Controller::parseBoxesConfig()
     getParam(box + ".top_right_corner.z", z);
     b.top_right_corner = { x, y, z };
 
-    // Declare frame_id with a default value (empty string)
     getParam(box + ".frame_id", b.frame_id, std::string{});
     if (!b.frame_id.empty())
     {
@@ -88,9 +88,18 @@ void ral::Controller::parseBoxesConfig()
         RCLCPP_WARN_STREAM(get_logger(), "Transform not available from " << b.frame_id << " to "
                                                                          << params_.boxes_frame_id << " for box " << box
                                                                          << ". Retrying...");
-        while (!tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
+        int retries = 1000;
+        while (rclcpp::ok() && retries-- > 0 &&
+               !tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
         {
-          std::this_thread::sleep_for(std::chrono::milliseconds(500));  // Wait for 500ms before retrying
+          std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        }
+
+        if (!tf_buffer_->canTransform(params_.boxes_frame_id, b.frame_id, tf2::TimePointZero))
+        {
+          RCLCPP_ERROR_STREAM(get_logger(), "Cannot transform from " << b.frame_id << " to " << params_.boxes_frame_id
+                                                                     << " for box " << box << " after retries.");
+          throw std::runtime_error("Failed to transform box frame");
         }
       }
 
@@ -99,7 +108,7 @@ void ral::Controller::parseBoxesConfig()
       ps.pose.position.x = b.bottom_left_corner.x();
       ps.pose.position.y = b.bottom_left_corner.y();
       ps.pose.position.z = b.bottom_left_corner.z();
-      ps.pose.orientation.w = 1.0;  // Default orientation
+      ps.pose.orientation.w = 1.0;
 
       auto transformed_pose = tf_buffer_->transform(ps, params_.boxes_frame_id).pose;
       b.bottom_left_corner =
@@ -137,11 +146,7 @@ void ral::Controller::setupBuffer()
 
 void ral::Controller::setupRos()
 {
-  // TODO: crea interfaccie giuste
-  // reach_box_client_ = create_client<rt_hmp_experiment::srv::ReachBox>("reach_box");
-  // reach_hand_client_ = create_client<rt_hmp_experiment::srv::ReachHand>("reach_hand");
-
-  commands_pub_ = create_publisher<std_msgs::msg::String>("/trigger_task", 10);
+  commands_pub_ = create_publisher<std_msgs::msg::String>(params_.trigger_topic, 10);
 
   sub_ = create_subscription<hiros_skeleton_msgs::msg::StampedSkeleton>(
       params_.input_topic, 10, std::bind(&Controller::callback, this, std::placeholders::_1));
@@ -200,12 +205,12 @@ void ral::Controller::publishBoxes(const std::vector<tf2::Vector3>& positions,
     {
       if (std::isnan(pos.x()) || std::isnan(pos.y()) || std::isnan(pos.z()))
       {
-        continue;  // Skip NaN positions
+        continue;
       }
       contains = box.contains(pos) || contains;
     }
 
-    bool is_trigger{ box.id >= 100 };  // Assuming IDs >= 100 are trigger boxes
+    bool is_trigger{ box.id >= 100 };  // IDs >= 100 are trigger boxes
     if (box.id < 0)
     {
       box.addToMarkerArray(ma, false);
@@ -216,7 +221,7 @@ void ral::Controller::publishBoxes(const std::vector<tf2::Vector3>& positions,
     }
   }
 
-  if (!ma.markers.empty())
+  if (!ma.markers.empty() && !positions.empty())
   {
     addMarkers(ma, positions, marker_ids);
   }
@@ -225,7 +230,7 @@ void ral::Controller::publishBoxes(const std::vector<tf2::Vector3>& positions,
 }
 
 void ral::Controller::addMarkers(visualization_msgs::msg::MarkerArray& msg, const std::vector<tf2::Vector3>& position,
-                                 std::vector<long int> id) const
+                                 const std::vector<long int>& id) const
 {
   visualization_msgs::msg::Marker marker_template{};
   marker_template.header.frame_id = params_.boxes_frame_id;
@@ -234,11 +239,11 @@ void ral::Controller::addMarkers(visualization_msgs::msg::MarkerArray& msg, cons
   marker_template.type = visualization_msgs::msg::Marker::SPHERE;
   marker_template.action = visualization_msgs::msg::Marker::ADD;
   marker_template.pose.orientation.w = 1.0;
-  marker_template.scale.x = 0.1;  // Marker size
+  marker_template.scale.x = 0.1;
   marker_template.scale.y = 0.1;
   marker_template.scale.z = 0.1;
-  marker_template.color.a = 1.0;  // Fully opaque
-  marker_template.color.r = 1.0;  // Red color
+  marker_template.color.a = 1.0;
+  marker_template.color.r = 1.0;
   marker_template.color.g = 0.0;
   marker_template.color.b = 0.0;
 
@@ -264,7 +269,7 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
   switch (id)
   {
     case 100:
-      first_trigger_ = true;  // Special case for the first trigger
+      first_trigger_ = true;
       cmd_msg.data = "first";
       break;
     case 101:
@@ -275,7 +280,7 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
       else
       {
         cmd_msg.data = "bar";
-        first_trigger_ = false;  // Reset the first trigger flag
+        first_trigger_ = false;
       }
       break;
     case 102:
@@ -287,59 +292,30 @@ void ral::Controller::callReachBoxSrv(const uint8_t& id)
   }
 
   reach_boxes_called_[id] = std::make_pair(true, now());
-
-  // auto current_time = get_clock()->now();
-  // double seconds = current_time.seconds();
-  // double milliseconds = (current_time.nanoseconds() % 1000000000) / 1000000.0;
-  // RCLCPP_INFO_STREAM(get_logger(), "Calling reach box service with command: "
-  //                                      << cmd_msg.data << " with max_std " << params_.max_std
-  //                                      << " At time: " << static_cast<int>(seconds) << "s " << std::fixed
-  //                                      << std::setprecision(2) << milliseconds << "ms");
-
   commands_pub_->publish(cmd_msg);
 }
 
-// void ral::Controller::callReachHandSrv(const tf2::Vector3& position)
-// {
-//   if (reach_hand_called_)
-//   {
-//     return;
-//   }
-
-//   auto request{ std::make_shared<rt_hmp_experiment::srv::ReachHand::Request>() };
-//   request->position.header.stamp = now();
-//   request->position.header.frame_id = params_.boxes_frame_id;
-//   request->position.point = hiros::skeletons::utils::toPointMsg(position);
-
-//   if (!reach_hand_client_->wait_for_service(std::chrono::seconds(1)))
-//   {
-//     RCLCPP_INFO_STREAM(get_logger(), "Service not available, discarding.");
-//   }
-
-//   auto result{ reach_hand_client_->async_send_request(request) };
-// }
-
 void ral::Controller::callServices(const tf2::Vector3& position, const double& std)
 {
-  if (!(std < params_.max_std))
+  if (std::isnan(std) || std >= params_.max_std)
   {
     RCLCPP_WARN_STREAM(get_logger(), "Standard deviation higher than threshold (" << params_.max_std
                                                                                   << "), current std: " << std
                                                                                   << ", skipping service calls.");
-    return;  // Skip service calls if the standard deviation is too high
+    return;
   }
 
   for (const auto& box : boxes_)
   {
     if (box.id < 100)
     {
-      continue;  // Skip boxes with IDs less than 100, assuming they are not relevant for the service calls
+      continue;
     }
 
     if (reach_boxes_called_[box.id].first &&
         (now() - reach_boxes_called_[box.id].second).seconds() > params_.reset_trigger_time)
     {
-      reach_boxes_called_[box.id].first = false;  // Reset the flag if more than 30 seconds have passed
+      reach_boxes_called_[box.id].first = false;  // Reset trigger flag after reset_trigger_time
     }
 
     auto contains{ box.contains(position) };
@@ -386,9 +362,14 @@ void ral::Controller::callback(const hiros_skeleton_msgs::msg::StampedSkeleton& 
     auto std{ markers_buffer_[m]->get_std() };
 
     callServices(avg_marker, std);
-    if (std < params_.max_std)
+    if (!std::isnan(std) && std < params_.max_std)
     {
       avg_markers.push_back(avg_marker);
+    }
+    else
+    {
+      avg_markers.emplace_back(std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
+                               std::numeric_limits<double>::quiet_NaN());
     }
   }
 

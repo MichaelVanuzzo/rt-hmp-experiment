@@ -2,7 +2,7 @@
   ros__parameters:
     boxes_frame_id: world
 
-    boxes: [obs_01, obs_02, obj_00, obj_01, obj_02, obj_03, trg_00, trg_01, trg_02, trg_03, trg_10]
+    boxes: [obs_01, obs_02, obj_00, obj_01, obj_02, obj_03, trg_00, trg_01, trg_02, trg_03]
     obs_01:
       id: -10 # panda table
       bottom_left_corner:
@@ -58,29 +58,29 @@
     obj_03:
       id: 13 # box
       bottom_left_corner:
-        x: 0.300
-        y: 0.575
-        z: 0.150
+        x: -0.100
+        y: 0.100
+        z: -0.020
       top_right_corner:
-        x: 0.800
-        y: 0.825
-        z: 0.350
+        x: 0.100
+        y: 0.300
+        z: 0.150
     trg_00:
       id: 100 # trigger hex key
       frame_id: table
       bottom_left_corner:
         x: -0.360
-        y: 0.040
+        y: -0.100
         z: -0.020
       top_right_corner:
         x: -0.140
-        y: 0.230
+        y: 0.250
         z: 0.200
     trg_01:
       id: 101 # trigger bar
       bottom_left_corner:
         x: -0.200
-        y: 1.010
+        y: 0.930
         z: -0.020
       top_right_corner:
         x: 0.100
@@ -90,29 +90,19 @@
       id: 102 # trigger gear
       bottom_left_corner:
         x: -0.200
-        y: 0.970
+        y: 0.920
         z: 0.310
       top_right_corner:
         x: 0.100
-        y: 1.190
+        y: 1.240
         z: 0.530
     trg_03:
       id: 103 # trigger box
       bottom_left_corner:
-        x: 0.300
-        y: 0.575
-        z: 0.150
+        x: -0.220
+        y: -0.050
+        z: -0.020
       top_right_corner:
-        x: 0.800
-        y: 0.825
-        z: 0.350
-    trg_10:
-      id: 103 # reset
-      bottom_left_corner:
-        x: 0.300
-        y: 0.575
-        z: 0.150
-      top_right_corner:
-        x: 0.800
-        y: 0.825
-        z: 0.350
+        x: 0.100
+        y: 0.400
+        z: 0.250

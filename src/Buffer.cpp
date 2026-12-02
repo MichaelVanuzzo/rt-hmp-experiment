@@ -1,4 +1,6 @@
 // Standard dependencies
+#include <algorithm>
+#include <limits>
 #include <numeric>
 
 // Internal dependencies
@@ -49,7 +51,7 @@ void ral::Buffer::eraseOldData()
 
 void ral::Buffer::eraseUntilTime(const double& time)
 {
-  while (buffer_.front().first <= time && size() > min_elements_)
+  while (!buffer_.empty() && size() > min_elements_ && buffer_.front().first <= time)
   {
     buffer_.pop_front();
   }
@@ -57,20 +59,28 @@ void ral::Buffer::eraseUntilTime(const double& time)
 
 std::pair<double, tf2::Vector3> ral::Buffer::avg_pair() const
 {
+  if (buffer_.empty())
+  {
+    return std::make_pair(std::numeric_limits<double>::quiet_NaN(),
+                          tf2::Vector3(std::numeric_limits<double>::quiet_NaN(),
+                                       std::numeric_limits<double>::quiet_NaN(),
+                                       std::numeric_limits<double>::quiet_NaN()));
+  }
+
   auto lambda{ [&](const auto& lhs, const auto& rhs) {
     return std::pair((lhs.first + rhs.first), (lhs.second + rhs.second));
   } };
 
   auto res{ std::accumulate(buffer_.begin(), buffer_.end(), std::pair(0., tf2::Vector3(0., 0., 0.)), lambda) };
-  res.first /= size();
-  res.second /= size();
+  res.first /= static_cast<double>(size());
+  res.second /= static_cast<double>(size());
 
   return res;
 }
 
 double ral::Buffer::std_dist() const
 {
-  if (size() < min_elements_)
+  if (buffer_.empty() || size() < min_elements_)
   {
     return std::numeric_limits<double>::max();
   }
